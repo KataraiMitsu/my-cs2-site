@@ -258,10 +258,6 @@ app.get('/api/inventory', async (req, res) => {
     }
 });
 
-    steamReq.on('error', err => res.status(500).json({ error: `Сетевой сбой: ${err.code || err.message}` }));
-    steamReq.end();
-});
-
 app.get('/img', (req, res) => {
     const targetUrl = req.query.url;
     if (!targetUrl || !targetUrl.startsWith('https://')) return res.status(400).end();
