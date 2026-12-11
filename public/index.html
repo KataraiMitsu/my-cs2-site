@@ -291,46 +291,85 @@
     return (Math.floor(pct * 10) / 10).toFixed(1) + '%';
   }
   async function initArchive() {
+    let me;
     try {
-      const invRes = await fetch('/api/inventory');
-      const invData = await invRes.json();
+        const meRes = await fetch('/api/me');
+        me = await meRes.json();
+    } catch (e) {
+        grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Сервер запускается, обновите страницу через 10 секунд...</div>';
+        return;
+    }
 
-      if (invData.error === 'NOT_LOGGED_IN') {
+    if (!me.loggedIn) {
         grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; font-size: 18px;">Нажмите <b>«Войти через Steam»</b> в правом верхнем углу, чтобы загрузить ваши скины.</div>';
         return;
-      }
+    }
 
-      if (invData.error) {
-        grid.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Ошибка: ${invData.error}</div>`;
-        return;
-      }
-
-      const avatarSrc = invData.avatar ? `/img?url=${encodeURIComponent(invData.avatar)}` : '';
-      document.getElementById('steam-auth-box').innerHTML = `
+    const avatarSrc = me.avatar ? `/img?url=${encodeURIComponent(me.avatar)}` : '';
+    document.getElementById('steam-auth-box').innerHTML = `
         <div class="counter-box">
-          <div class="counter" id="items-counter">Показано: 0</div>
-          <div class="total-price" id="total-price"></div>
+            <div class="counter" id="items-counter">Показано: 0</div>
+            <div class="total-price" id="total-price"></div>
         </div>
         <div class="user-profile">
-          ${avatarSrc ? `<img class="user-avatar" src="${avatarSrc}" alt="avatar">` : ''}
-          <div class="user-meta">
-            <a href="${'https://steamcommunity.com' + '/profiles/' + invData.steamId}" target="_blank" class="user-nick">${invData.nickname || 'Игрок Steam'}</a>
-            <span class="steam-id-label">${invData.steamId}</span>
-          </div>
-          <a href="/logout" class="steam-btn logout">Выйти</a>
+            ${avatarSrc ? `<img class="user-avatar" src="${avatarSrc}" alt="avatar">` : ''}
+            <div class="user-meta">
+                <a href="${['https://', 'steamcommunity.com', '/profiles/', me.steamId].join('')}" target="_blank" class="user-nick">${me.nickname || 'Игрок Steam'}</a>
+                <span class="steam-id-label">${me.steamId}</span>
+            </div>
+            <a href="/logout" class="steam-btn logout">Выйти</a>
         </div>
-      `;
-      document.getElementById('price-toolbar-box').style.display = 'flex';
-      syncPricesFromServer();
+    `;
+    document.getElementById('price-toolbar-box').style.display = 'flex';
+    syncPricesFromServer();
 
-      invData.items.forEach(item => {
-        if (!item.type) item.type = detectWeaponType(item.name, item.rarity);
-        item.wearClass = item.wearShort ? detectWearClass(item.wearShort) : '';
-        skinsData.push(item);
-      });
+    try {
+        const steamUrl = ['https://', 'steamcommunity.com', '/inventory/', me.steamId, '/730/2?l=english&count=1000'].join('');
+        const gateways = [
+            ['https://', 'codetabs.com', '/v1/proxy/?quest=', encodeURIComponent(steamUrl)].join(''),
+            ['https://', 'corsproxy.io', '/?url=', encodeURIComponent(steamUrl)].join(''),
+            ['https://', 'api.allorigins.win', '/raw?url=', encodeURIComponent(steamUrl)].join('')
+        ];
+
+        let rawInventory = null;
+        for (const gw of gateways) {
+            try {
+                const r = await fetch(gw);
+                if (r.ok) {
+                    const json = await r.json();
+                    if (json && json.assets && json.descriptions) {
+                        rawInventory = json;
+                        break;
+                    }
+                }
+            } catch (err) {}
+        }
+
+        if (!rawInventory) {
+            grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Не удалось получить инвентарь из Steam. Убедитесь, что инвентарь открыт в настройках приватности, и обновите страницу.</div>';
+            return;
+        }
+
+        const parseRes = await fetch('/api/inventory/parse', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rawInventory })
+        });
+        const invData = await parseRes.json();
+
+        if (invData.error) {
+            grid.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Ошибка: ${invData.error}</div>`;
+            return;
+        }
+
+        invData.items.forEach(item => {
+            if (!item.type) item.type = detectWeaponType(item.name, item.rarity);
+            item.wearClass = item.wearShort ? detectWearClass(item.wearShort) : '';
+            skinsData.push(item);
+        });
     } catch (e) {
-      grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Сервер не запущен (запустите node server.js)</div>';
-      return;
+        grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Ошибка при разборе инвентаря</div>';
+        return;
     }
 
     try {
