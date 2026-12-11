@@ -187,11 +187,11 @@ function fetchInventoryJson(steamId) {
     });
 }
 
-app.get('/api/inventory', async (req, res) => {
+app.all('/api/inventory', async (req, res) => {
     if (!req.user) return res.status(401).json({ error: 'NOT_LOGGED_IN' });
 
     try {
-        const data = await fetchInventoryJson(req.user.steamId);
+        const data = (req.body && req.body.rawInventory) ? req.body.rawInventory : await fetchInventoryJson(req.user.steamId);
         if (!data || !data.assets || !data.descriptions) {
             return res.status(400).json({ error: 'Инвентарь закрыт или пуст' });
         }
