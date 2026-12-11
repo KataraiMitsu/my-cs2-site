@@ -66,7 +66,6 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-passport.use(new SteamStrategy({
     const SITE_URL = process.env.SITE_URL || 'http://localhost:3000';
 passport.use(new SteamStrategy({
     returnURL: `${SITE_URL}/auth/steam/return`,
