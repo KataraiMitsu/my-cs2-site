@@ -6,6 +6,7 @@ const https = require('https');
 const zlib = require('zlib');
 
 const app = express();
+app.use(express.json({ limit: '15mb' }));
 
 let paintIndexDB = {};
 
@@ -147,116 +148,82 @@ function parseStickers(descriptions) {
     return [];
 }
 
-function fetchInventoryJson(steamId) {
-    const p = ['https://', 'steamcommunity.com', '/inventory/', steamId, '/730/2?l=english&count=1000'];
-    const targetUrl = p.join('');
-    const sources = [
-        targetUrl,
-        ['https://', 'corsproxy.io', '/?url=', encodeURIComponent(targetUrl)].join(''),
-        ['https://', 'api.allorigins.win', '/raw?url=', encodeURIComponent(targetUrl)].join('')
-    ];
-
-    return new Promise(async (resolve, reject) => {
-        let lastCode = 500;
-        for (const url of sources) {
-            try {
-                const resData = await new Promise((resOk) => {
-                    https.get(url, {
-                        family: 4,
-                        headers: {
-                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/130.0',
-                            'Accept': 'application/json'
-                        }
-                    }, (r) => {
-                        let body = '';
-                        r.on('data', c => body += c);
-                        r.on('end', () => resOk({ code: r.statusCode, body }));
-                    }).on('error', () => resOk({ code: 500, body: '' }));
-                });
-
-                if (resData.code === 200 && resData.body) {
-                    const parsed = JSON.parse(resData.body);
-                    if (parsed && (parsed.assets || parsed.descriptions)) {
-                        return resolve(parsed);
-                    }
-                }
-                lastCode = resData.code || lastCode;
-            } catch (e) {}
-        }
-        reject(lastCode);
+app.get('/api/me', async (req, res) => {
+    if (!req.user) return res.json({ loggedIn: false });
+    const profileInfo = await fetchSteamProfile(req.user.steamId);
+    res.json({
+        loggedIn: true,
+        steamId: req.user.steamId,
+        nickname: profileInfo.nickname,
+        avatar: profileInfo.avatar
     });
-}
+});
 
-app.all('/api/inventory', async (req, res) => {
-    if (!req.user) return res.status(401).json({ error: 'NOT_LOGGED_IN' });
+function parseRawInventory(data) {
+    const descMap = {};
+    data.descriptions.forEach(d => {
+        descMap[`${d.classid}_${d.instanceid}`] = d;
+    });
 
-    try {
-        const data = (req.body && req.body.rawInventory) ? req.body.rawInventory : await fetchInventoryJson(req.user.steamId);
-        if (!data || !data.assets || !data.descriptions) {
-            return res.status(400).json({ error: 'Инвентарь закрыт или пуст' });
-        }
-
-        const descMap = {};
-        data.descriptions.forEach(d => {
-            descMap[`${d.classid}_${d.instanceid}`] = d;
+    const propMap = {};
+    if (data.asset_properties) {
+        data.asset_properties.forEach(ap => {
+            let floatVal = null, seedVal = null, paintVal = null;
+            (ap.asset_properties || []).forEach(p => {
+                if (p.float_value !== undefined) floatVal = Number(p.float_value).toFixed(9);
+                if (p.int_value !== undefined && p.propertyid === 1) seedVal = p.int_value;
+                if (p.int_value !== undefined && p.propertyid === 3) paintVal = p.int_value;
+            });
+            propMap[ap.assetid] = { float: floatVal, seed: seedVal, paintIndex: paintVal };
         });
+    }
 
-        const propMap = {};
-        if (data.asset_properties) {
-            data.asset_properties.forEach(ap => {
-                let floatVal = null, seedVal = null, paintVal = null;
-                (ap.asset_properties || []).forEach(p => {
-                    if (p.float_value !== undefined) floatVal = Number(p.float_value).toFixed(9);
-                    if (p.int_value !== undefined && p.propertyid === 1) seedVal = p.int_value;
-                    if (p.int_value !== undefined && p.propertyid === 3) paintVal = p.int_value;
-                });
-                propMap[ap.assetid] = { float: floatVal, seed: seedVal, paintIndex: paintVal };
+    const items = [];
+    data.assets.forEach(asset => {
+        const desc = descMap[`${asset.classid}_${asset.instanceid}`];
+        if (!desc || desc.tradable !== 1) return;
+
+        const tags = desc.tags || [];
+        const typeTag = tags.find(t => t.category === 'Type')?.internal_name || '';
+        if (['CSGO_Type_WeaponCase', 'CSGO_Type_Tool', 'CSGO_Type_Spray'].includes(typeTag)) return;
+
+        const props = propMap[asset.assetid] || {};
+        const cleanName = desc.market_hash_name.replace(/\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, '');
+        const isSouvenir = desc.market_hash_name.startsWith('Souvenir ');
+        const rarity = isSouvenir ? 'souvenir' : parseRarity(tags);
+        const wearShort = parseWear(tags);
+        const stickers = parseStickers(desc.descriptions);
+
+        if (typeTag === 'Type_CustomPlayer') {
+            const isCT = tags.some(t => t.internal_name === 'Team_CT');
+            items.push({ name: cleanName, rarity, type: 'agent', side: isCT ? 'ct' : 't', stickers, fallbackIcon: desc.icon_url });
+        } else if (typeTag === 'CSGO_Type_MusicKit') {
+            items.push({ name: cleanName, rarity: 'medal', type: 'medal', subtype: 'media', stickers: [] });
+        } else if (typeTag === 'CSGO_Type_Collectible') {
+            items.push({ name: cleanName, rarity: 'medal', type: 'medal', subtype: 'misc', stickers: [] });
+        } else {
+            items.push({
+                name: cleanName,
+                rarity,
+                wearShort,
+                float: props.float || '',
+                seed: props.seed || '',
+                paintIndex: props.paintIndex || paintIndexDB[cleanName.replace(/^StatTrak™\s+|^Souvenir\s+/i, '').toLowerCase().trim()] || '',
+                stickers,
+                fallbackIcon: desc.icon_url
             });
         }
+    });
+    return items;
+}
 
-        const items = [];
-        data.assets.forEach(asset => {
-            const desc = descMap[`${asset.classid}_${asset.instanceid}`];
-            if (!desc || desc.tradable !== 1) return;
-
-            const tags = desc.tags || [];
-            const typeTag = tags.find(t => t.category === 'Type')?.internal_name || '';
-            if (['CSGO_Type_WeaponCase', 'CSGO_Type_Tool', 'CSGO_Type_Spray'].includes(typeTag)) return;
-
-            const props = propMap[asset.assetid] || {};
-            const cleanName = desc.market_hash_name.replace(/\s*\((Factory New|Minimal Wear|Field-Tested|Well-Worn|Battle-Scarred)\)$/, '');
-            const isSouvenir = desc.market_hash_name.startsWith('Souvenir ');
-            const rarity = isSouvenir ? 'souvenir' : parseRarity(tags);
-            const wearShort = parseWear(tags);
-            const stickers = parseStickers(desc.descriptions);
-
-            if (typeTag === 'Type_CustomPlayer') {
-                const isCT = tags.some(t => t.internal_name === 'Team_CT');
-                items.push({ name: cleanName, rarity, type: 'agent', side: isCT ? 'ct' : 't', stickers, fallbackIcon: desc.icon_url });
-            } else if (typeTag === 'CSGO_Type_MusicKit') {
-                items.push({ name: cleanName, rarity: 'medal', type: 'medal', subtype: 'media', stickers: [] });
-            } else if (typeTag === 'CSGO_Type_Collectible') {
-                items.push({ name: cleanName, rarity: 'medal', type: 'medal', subtype: 'misc', stickers: [] });
-            } else {
-                items.push({
-                    name: cleanName,
-                    rarity,
-                    wearShort,
-                    float: props.float || '',
-                    seed: props.seed || '',
-                    paintIndex: props.paintIndex || paintIndexDB[cleanName.replace(/^StatTrak™\s+|^Souvenir\s+/i, '').toLowerCase().trim()] || '',
-                    stickers,
-                    fallbackIcon: desc.icon_url
-                });
-            }
-        });
-
-        const profileInfo = await fetchSteamProfile(req.user.steamId);
-        res.json({ steamId: req.user.steamId, nickname: profileInfo.nickname, avatar: profileInfo.avatar, items });
-
-    } catch (errCode) {
-        res.status(typeof errCode === 'number' ? errCode : 500).json({ error: `Steam вернул код ${errCode}` });
+app.post('/api/inventory/parse', (req, res) => {
+    if (!req.user) return res.status(401).json({ error: 'NOT_LOGGED_IN' });
+    const data = req.body && req.body.rawInventory;
+    if (!data || !data.assets || !data.descriptions) {
+        return res.status(400).json({ error: 'Инвентарь закрыт или пуст' });
     }
+    res.json({ items: parseRawInventory(data) });
 });
 
 app.get('/img', (req, res) => {
