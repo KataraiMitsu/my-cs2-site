@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Архив скинов Steam</title>
+<style>
+  body {
+    background-color: #16181c;
+    background-image: linear-gradient(rgba(18, 20, 24, 0.45), rgba(18, 20, 24, 0.45)), url('images/FON.jpg');
+    background-size: 500px auto;
+    background-repeat: repeat;
+    background-attachment: fixed;
+    font-family: sans-serif;
+    margin: 0;
+    color: #e4e6eb;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  .toolbar { background: #1e2126; color: #fff; padding: 14px 24px; position: sticky; top: 0; z-index: 500; border-bottom: 3px solid #555b66; display: flex; align-items: center; gap: 16px; }
+  .toolbar-left { flex: none; display: flex; align-items: center; gap: 8px; }
+  .toolbar-inner { max-width: 1400px; margin: 0 auto; flex: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .price-refresh-btn { background: #2b579a; color: #fff; padding: 9px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; border: 1px solid #3e73c4; cursor: pointer; white-space: nowrap; }
+  .price-refresh-btn:hover:not(:disabled) { background: #366cc0; }
+  .price-refresh-btn:disabled { background: #2b3038; color: #6c7586; border-color: #3e4451; cursor: not-allowed; }
+  .currency-select { background: #2b3038; color: #ffd54f; border: 1px solid #3e4451; padding: 9px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .toolbar select, .toolbar input { background: #2b3038; color: #fff; border: 1px solid #3e4451; padding: 8px 12px; border-radius: 5px; font-size: 13px; }
+  .toolbar input { flex: 1; min-width: 160px; }
+  .toolbar input.float-input { flex: none; width: 85px; min-width: 85px; }
+  .counter-box { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .counter { font-size: 13px; color: #9da5b4; font-weight: bold; }
+  .total-price { font-size: 14px; font-weight: bold; color: #ffd54f; font-family: monospace; }
+  .steam-auth-box { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .steam-btn { background: #5c7e10; color: #fff; padding: 8px 16px; border-radius: 5px; text-decoration: none; font-size: 13px; font-weight: bold; border: none; cursor: pointer; }
+  .steam-btn:hover { background: #75a114; }
+  .steam-btn.logout { background: #3e4451; }
+  .steam-btn.logout:hover { background: #d9534f; }
+  .steam-id-label { font-size: 12px; color: #66c0f4; font-family: monospace; }
+  .user-profile { display: flex; align-items: center; gap: 10px; background: #262a31; padding: 5px 12px 5px 6px; border-radius: 6px; border: 1px solid #3e4451; }
+  .user-avatar { width: 36px; height: 36px; border-radius: 4px; border: 2px solid #66c0f4; object-fit: cover; }
+  .user-meta { display: flex; flex-direction: column; line-height: 1.2; }
+  .user-nick { font-size: 13px; font-weight: bold; color: #fff; text-decoration: none; }
+  .user-nick:hover { color: #66c0f4; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; flex: 1; align-content: start; width: 100%; box-sizing: border-box; margin: 24px 0; padding: 0 24px; }
+  .footer { background: #1e2126; color: #e4e6eb; text-align: center; padding: 16px 30px; font-family: 'Consolas', 'Courier New', monospace; font-size: 16px; font-weight: bold; letter-spacing: 1px; border-top: 3px solid #555b66; margin-top: 40px; }
+  .card { background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.08); cursor: pointer; border: 2px solid #555b66; border-top: 6px solid #ccc; }
+  .rarity-covert { border-top-color: #eb4b4b; }
+  .rarity-classified { border-top-color: #d32ce6; }
+  .rarity-restricted { border-top-color: #8847ff; }
+  .rarity-milspec { border-top-color: #4b69ff; }
+  .rarity-industrial { border-top-color: #5e98d9; }
+  .rarity-consumer { border-top-color: #b0c3d9; }
+  .rarity-souvenir { border-top-color: #ffd700; }
+  .rarity-medal { border-top-color: #e4ae39; }
+  .card-media { background: radial-gradient(circle, #3b424c 0%, #23272e 100%); height: 250px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; }
+  .badges { display: flex; gap: 8px; font-size: 17px; font-weight: bold; }
+  .wear-badge { background: #5cb85c; color: #fff; padding: 2px 6px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; }
+  .wear-badge.fn { background: #398439; }
+  .wear-badge.mw { background: #5cb85c; }
+  .wear-badge.ft { background: #f0ad4e; }
+  .wear-badge.ww { background: #e67e22; }
+  .wear-badge.bs { background: #d9534f; }  
+  .seed-badge { background: rgba(255,255,255,0.15); color: #ccc; padding: 2px 6px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; }
+  .phase-badge { background: #6f42c1; color: #fff; padding: 2px 6px; border-radius: 3px; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
+  .phase-emerald, .phase-p2 { background: #10b981; }
+  .fade-badge { background: linear-gradient(90deg, #f59e0b, #ec4899, #8b5cf6); color: #fff; padding: 2px 6px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; }
+  .weapon-img { width: 85%; max-height: 145px; margin: auto; object-fit: contain; }
+  .card-stickers { display: flex; justify-content: center; gap: 6px; min-height: 36px; height: auto; align-items: center; margin-bottom: 6px; }
+  .sticker-mini { width: 42px; height: 42px; object-fit: contain; }
+  .bottom-stats { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
+  .float-bar { font-size: 14px; color: #bbb; background: rgba(0,0,0,0.45); padding: 4px 8px; border-radius: 3px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .price-bar { font-size: 14px; font-weight: bold; color: #ffd54f; background: rgba(0,0,0,0.45); padding: 4px 8px; border-radius: 3px; white-space: nowrap; }
+  .price-bar:empty { display: none; }
+  .card-info { padding: 10px 12px; }
+  .card-title { font-size: 15px; font-weight: bold; color: #37474F; line-height: 1.3; word-wrap: break-word; }
+  #popover { position: fixed; width: 340px; background: #1e2126; color: #e4e6eb; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); padding: 16px; z-index: 1000; display: none; border: 1px solid #333842; user-select: text; }
+  .pop-preview { background: #181a1f; height: 140px; border-radius: 6px; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+  .pop-preview img { max-width: 85%; max-height: 125px; object-fit: contain; }
+  .pop-title { font-size: 18px; font-weight: bold; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #333842; color: #43A047; }
+  .pop-row { display: flex; justify-content: space-between; font-size: 16px; margin-bottom: 10px; color: #FFA000; }
+  .pop-val { color: #F5F5F5; font-family: monospace; }
+  #pop-stickers { max-height: 235px; overflow-y: auto; padding-top: 10px; padding-right: 4px; margin-top: 10px; border-top: 1px solid #333842; }
+  #pop-stickers::-webkit-scrollbar { width: 5px; }
+  #pop-stickers::-webkit-scrollbar-track { background: #181a1f; border-radius: 3px; }
+  #pop-stickers::-webkit-scrollbar-thumb { background: #4b5263; border-radius: 3px; }
+  .sticker-item { display: flex; align-items: center; gap: 10px; padding: 8px; background: #262a31; border-radius: 6px; margin-bottom: 6px; cursor: pointer; }
+  .sticker-item:hover { background: #323842; }
+  .sticker-icon { width: 34px; height: 34px; object-fit: contain; }
+  .sticker-name { font-size: 13px; font-weight: bold; color: #61afef; }
+  .sticker-wear { font-size: 11px; color: #9da5b4; }
+  #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 2000; }
+  .modal-box { background: #000000; color: #fff; padding: 8px; border-radius: 10px; width: 356px; max-width: 90%; border: 4px solid #006064; text-align: center; font-size: 16px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; box-sizing: border-box; }
+  .modal-box img { width: 100%; height: 310px; object-fit: contain; background: #23272e; border: 2px solid #006064; border-radius: 6px; padding: 6px; box-sizing: border-box; }
+  .modal-img-wrap { position: relative; width: 100%; padding: 0 !important; border: none !important; background: transparent !important; }
+  .modal-sticker-price { position: absolute; right: 8px; bottom: 8px; background: rgba(18, 20, 24, 0.88); color: #ffd54f; border: 1px solid #006064; padding: 4px 10px; border-radius: 5px; font-size: 15px; font-weight: bold; font-family: monospace; }
+  .modal-sticker-price:empty { display: none; }
+  .modal-box > *:not(img):not(button):empty { display: none; }
+  .modal-box > *:not(img):not(button):not(:empty) { width: 100%; background: #23272e; border: 2px solid #006064; border-radius: 6px; padding: 12px 14px; margin: 0; line-height: 1.35; box-sizing: border-box; }
+  .modal-close { width: 100%; margin: 0; background: #23272e; color: #61afef; border: 2px solid #006064; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 15px; font-weight: bold; box-sizing: border-box; }
+  .modal-close:hover { background: #2c313c; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="toolbar-left" id="price-toolbar-box" style="display: none;">
+    <button id="refresh-prices-btn" class="price-refresh-btn" onclick="startPriceRefresh()">Обновить цены (8/8)</button>
+    <select id="currency-select" class="currency-select" onchange="changeCurrency()">
+      <option value="USD">$ USD</option>
+      <option value="EUR">€ EUR</option>
+      <option value="CNY">¥ CNY</option>
+      <option value="UAH">₴ UAH</option>
+      <option value="KZT">₸ KZT</option>
+      <option value="RUB">₽ RUB</option>
+    </select>
+  </div>
+  <div class="toolbar-inner">
+    <input type="text" id="search-input" placeholder="Поиск по названию...">
+    <select id="filter-weapon">
+      <option value="all">Все модели оружия</option>
+    </select>
+    <select id="filter-rarity">
+      <option value="all">Любое качество</option>
+      <option value="covert">Тайное</option>
+      <option value="classified">Засекреченное</option>
+      <option value="restricted">Запрещённое</option>
+      <option value="milspec">Армейское</option>
+      <option value="industrial">Промышленное</option>
+      <option value="consumer">Ширпотреб</option>
+      <option value="souvenir">Сувенирное</option>
+    </select>
+    <select id="filter-wear">
+      <option value="all">Любой износ</option>
+      <option value="Factory New">Factory New</option>
+      <option value="Minimal Wear">Minimal Wear</option>
+      <option value="Field-Tested">Field-Tested</option>
+      <option value="Well-Worn">Well-Worn</option>
+      <option value="Battle-Scarred">Battle-Scarred</option>
+    </select>
+    <select id="sort-price">
+      <option value="none">Цена: без сортировки</option>
+      <option value="desc">Цена: сначала дорогие</option>
+      <option value="asc">Цена: сначала дешёвые</option>
+    </select>
+    <select id="sort-float">
+      <option value="none">Сортировка: по умолчанию</option>
+      <option value="asc">Float: от меньшего (чище)</option>
+      <option value="desc">Float: от большего (грязнее)</option>
+    </select>
+   
+    <input type="number" id="float-min" class="float-input" step="0.001" min="0" max="1" placeholder="Float от">
+    <input type="number" id="float-max" class="float-input" step="0.001" min="0" max="1" placeholder="Float до">
+    <select id="filter-stickers">
+      <option value="all">Наклейки: все</option>
+      <option value="yes">С наклейками</option>
+      <option value="no">Без наклеек</option>
+    </select>
+    <select id="filter-agents">
+      <option value="all">Агенты: СКРЫТЬ</option>
+      <option value="only">ВСЕ агенты</option>
+      <option value="ct">За спецназ (CT)</option>
+      <option value="t">За террористов (T)</option>
+    </select>
+    <select id="filter-media">
+      <option value="all">Разное: все</option>
+      <option value="misc">Разное</option>
+      <option value="media">Медиа</option>
+    </select>
+    <div class="steam-auth-box" id="steam-auth-box">
+      <div class="counter-box">
+        <div class="counter" id="items-counter">Показано: 0</div>
+        <div class="total-price" id="total-price"></div>
+      </div>
+      <a href="/auth/steam" class="steam-btn" id="login-btn">Войти через Steam</a>
+    </div>
+  </div>
+</div>
+<div class="grid" id="skins-grid">Загрузка инвентаря Steam...</div>
+<footer class="footer">
+  Создан : 30.11.2026 - автор: KM [Katarai Mitsu]
+</footer>
+<div id="popover">
+  <div class="pop-preview"><img id="pop-img" src=""></div>
+  <div class="pop-title" id="pop-title"></div>
+  <div class="pop-row" id="row-seed"><span>Шаблон:</span> <span class="pop-val" id="pop-seed"></span></div>
+  <div class="pop-row" id="row-paint"><span>Индекс краски:</span> <span class="pop-val" id="pop-paint"></span></div>
+  <div class="pop-row" id="row-float"><span>Износ (Float):</span> <span class="pop-val" id="pop-float"></span></div>
+  <div id="pop-stickers"></div>
+</div>
+<div id="modal-overlay" onclick="this.style.display='none'">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-img-wrap"><img id="modal-img" src=""><div id="modal-price" class="modal-sticker-price"></div></div><h3 id="modal-title"></h3><p id="modal-desc"></p>
+    <button class="modal-close" onclick="document.getElementById('modal-overlay').style.display='none'">Закрыть</button>
+  </div>
+</div>
+
+<script>
+  const skinsData = [];
+  const grid = document.getElementById('skins-grid');
+  const popover = document.getElementById('popover');
+  const searchInput = document.getElementById('search-input');
+  const filterWeapon = document.getElementById('filter-weapon');
+  const filterRarity = document.getElementById('filter-rarity');
+  const filterAgents = document.getElementById('filter-agents');
+  const filterMedia = document.getElementById('filter-media');
+  const filterStickers = document.getElementById('filter-stickers');
+  const filterWear = document.getElementById('filter-wear');
+  const sortFloat = document.getElementById('sort-float');
+  const sortPrice = document.getElementById('sort-price');
+  const floatMin = document.getElementById('float-min');
+  const floatMax = document.getElementById('float-max');
+  const counterEl = document.getElementById('items-counter');
+  let hideTimeout, iconMap = {}, phaseMap = {}, paintIndexMap = {};
+
+  function detectWeaponType(name, rarity) {
+    if (rarity === 'medal') return 'medal';
+    const n = name.toLowerCase();
+    if (n.includes('★')) return 'knife';
+    if (['ak-47', 'm4a1-s', 'm4a4', 'galil', 'famas', 'aug', 'sg 553'].some(w => n.startsWith(w))) return 'rifle';
+    if (['awp', 'ssg 08', 'scar-20', 'g3sg1'].some(w => n.startsWith(w))) return 'sniper';
+    if (['usp-s', 'glock-18', 'desert eagle', 'p250', 'five-seven', 'tec-9', 'cz75', 'dual berettas', 'p2000', 'r8 revolver'].some(w => n.startsWith(w))) return 'pistol';
+    if (['mp9', 'mac-10', 'mp7', 'mp5-sd', 'ump-45', 'p90', 'pp-bizon'].some(w => n.startsWith(w))) return 'smg';
+    return 'heavy';
+  }
+
+  function detectWearClass(wear) {
+    if (!wear) return '';
+    const w = wear.toLowerCase();
+    if (w.includes('factory')) return 'fn';
+    if (w.includes('field')) return 'ft';
+    if (w.includes('well')) return 'ww';
+    if (w.includes('battle')) return 'bs';
+    return '';
+  }
+
+  function calcFadePercent(name, seed) {
+    const n = name.toLowerCase();
+    if (!n.includes('fade') || n.includes('amber') || n.includes('acid') || seed == null || seed === '') return null;
+
+    const NTAB = 32, IA = 16807, IM = 2147483647, IQ = 127773, IR = 2836;
+    const NDIV = 1 + Math.floor((IM - 1) / NTAB);
+    let idum = (Number(seed) === 0) ? 1 : Number(seed);
+    const iv = new Array(NTAB);
+
+    for (let j = NTAB + 7; j >= 0; j--) {
+      const k = Math.floor(idum / IQ);
+      idum = IA * (idum - k * IQ) - IR * k;
+      if (idum < 0) idum += IM;
+      if (j < NTAB) iv[j] = idum;
+    }
+
+    let iy = iv.at(0), r = 0;
+    for (let step = 0; step < 3; step++) {
+      const k = Math.floor(idum / IQ);
+      idum = IA * (idum - k * IQ) - IR * k;
+      if (idum < 0) idum += IM;
+      const j = Math.floor(iy / NDIV);
+      iy = iv.at(j);
+      iv[j] = idum;
+      r = iy / IM;
+    }
+
+    const minR = 0.0006272266621828203, maxR = 0.9995452919972806;
+    let ratio, bias = 0;
+
+    if (n.includes('mp7')) {
+      ratio = Math.min(1.0, Math.max(0.0, (r - minR) / (0.706 - minR)));
+    } else if (n.includes('m4a1-s')) {
+      ratio = Math.min(1.0, Math.max(0.0, (r - minR) / (1.061 - minR)));
+    } else if (n.includes('awp')) {
+      ratio = (r - minR) / (maxR - minR);
+      bias = -0.06;
+    } else if (n.includes('mac-10')) {
+      ratio = (maxR - r) / (maxR - minR);
+      bias = -0.6;
+    } else if (n.includes('ump-45')) {
+      ratio = (maxR - r) / (maxR - minR);
+      bias = -0.15;
+    } else if (n.includes('glock')) {
+      ratio = (maxR - r) / (maxR - minR);
+      bias = -0.1;
+    } else if (n.includes('karambit') || n.includes('talon')) {
+      const shifted = (r + 0.588) % 1.0;
+      ratio = (shifted - minR) / (maxR - minR);
+    } else {
+      const base = (maxR - r) / (maxR - minR);
+      ratio = base + 0.039 * base * base;
+    }
+
+    let pct = 80.0 + ratio * 20.0 + bias;
+    pct = Math.max(80.0, Math.min(100.0, pct));
+    return (Math.floor(pct * 10) / 10).toFixed(1) + '%';
+  }
+  async function initArchive() {
+    try {
+      const invRes = await fetch('/api/inventory');
+      const invData = await invRes.json();
+
+      if (invData.error === 'NOT_LOGGED_IN') {
+        grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; font-size: 18px;">Нажмите <b>«Войти через Steam»</b> в правом верхнем углу, чтобы загрузить ваши скины.</div>';
+        return;
+      }
+
+      if (invData.error) {
+        grid.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Ошибка: ${invData.error}</div>`;
+        return;
+      }
+
+      const avatarSrc = invData.avatar ? `/img?url=${encodeURIComponent(invData.avatar)}` : '';
+      document.getElementById('steam-auth-box').innerHTML = `
+        <div class="counter-box">
+          <div class="counter" id="items-counter">Показано: 0</div>
+          <div class="total-price" id="total-price"></div>
+        </div>
+        <div class="user-profile">
+          ${avatarSrc ? `<img class="user-avatar" src="${avatarSrc}" alt="avatar">` : ''}
+          <div class="user-meta">
+            <a href="${'https://steamcommunity.com' + '/profiles/' + invData.steamId}" target="_blank" class="user-nick">${invData.nickname || 'Игрок Steam'}</a>
+            <span class="steam-id-label">${invData.steamId}</span>
+          </div>
+          <a href="/logout" class="steam-btn logout">Выйти</a>
+        </div>
+      `;
+      document.getElementById('price-toolbar-box').style.display = 'flex';
+      syncPricesFromServer();
+
+      invData.items.forEach(item => {
+        if (!item.type) item.type = detectWeaponType(item.name, item.rarity);
+        item.wearClass = item.wearShort ? detectWearClass(item.wearShort) : '';
+        skinsData.push(item);
+      });
+    } catch (e) {
+      grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding: 60px; color: #eb4b4b;">Сервер не запущен (запустите node server.js)</div>';
+      return;
+    }
+
+    try {
+      const base = 'https://githubusercontent.com';
+      const [s1, s2, s3, s4, s5] = await Promise.all([
+        fetch('/img?url=' + encodeURIComponent(base + '/skins.json')),
+        fetch('/img?url=' + encodeURIComponent(base + '/stickers.json')),
+        fetch('/img?url=' + encodeURIComponent(base + '/collectibles.json')),
+        fetch('/img?url=' + encodeURIComponent(base + '/agents.json')),
+        fetch('/img?url=' + encodeURIComponent(base + '/patches.json'))
+      ]);
+      const [l1, l2, l3, l4, l5] = await Promise.all([s1.json(), s2.json(), s3.json(), s4.json(), s5.json()]);
+      
+      l1.forEach(i => {
+        const cleanName = i.name.toLowerCase();
+        if (i.paint_index) {
+          const key = `${cleanName}_${i.paint_index}`;
+          iconMap[key] = i.image;
+          if (i.phase) phaseMap[key] = i.phase;
+          if (!paintIndexMap[cleanName]) paintIndexMap[cleanName] = i.paint_index;
+        }
+        if (!iconMap[cleanName]) iconMap[cleanName] = i.image;
+      });
+
+      // Фиксируем индекс краски для каждого скина по его названию
+      skinsData.forEach(skin => {
+        if (!skin.paintIndex) {
+          const clean = skin.name.replace(/^StatTrak™\s+|^Souvenir\s+/i, '').toLowerCase();
+          if (paintIndexMap[clean]) skin.paintIndex = paintIndexMap[clean];
+        }
+      });
+
+      [...l2, ...l3, ...l4, ...l5].forEach(i => {
+        if (i.name && i.image) iconMap[i.name.toLowerCase()] = i.image;
+      });
+    } catch (e) {}
+
+    applyFilters();
+  }
+
+  function getSkinMedia(skin) {
+    const clean = skin.name.replace(/^StatTrak™\s+|^Souvenir\s+/i, '').toLowerCase();
+    const key = skin.paintIndex ? `${clean}_${skin.paintIndex}` : clean;
+    const host = 'community.fastly.' + 'steamstatic.com';
+    const steamImg = skin.fallbackIcon ? `https://${host}/economy/image/${skin.fallbackIcon}` : "";
+    const rawUrl = iconMap[key] || iconMap[clean] || iconMap[skin.name.toLowerCase()] || steamImg;
+    return {
+      img: rawUrl ? `/img?url=${encodeURIComponent(rawUrl)}` : "",
+      phase: phaseMap[key] || null,
+      fade: calcFadePercent(skin.name, skin.seed)
+    };
+  }
+
+  function getWeaponModel(name) {
+    if (name.includes('★')) return '★';
+    return name.split('|').at(0).replace('StatTrak™', '').replace('Souvenir', '').trim();
+  }
+
+  function populateWeapons() {
+    if (filterWeapon.options.length > 1) return;
+    const weapons = new Set();
+    skinsData.forEach(item => {
+      if (item.type === 'medal' || item.type === 'agent') return;
+      const wName = getWeaponModel(item.name);
+      if (wName) weapons.add(wName);
+    });
+    const sorted = Array.from(weapons).sort((a, b) => a === '★' ? -1 : b === '★' ? 1 : a.localeCompare(b));
+    sorted.forEach(w => {
+      const opt = document.createElement('option');
+      opt.value = w;
+      opt.textContent = w === '★' ? '★ (Ножи и перчатки)' : w;
+      filterWeapon.appendChild(opt);
+    });
+  }
+
+  function applyFilters() {
+    populateWeapons();
+    const q = searchInput.value.toLowerCase().trim();
+    const w = filterWeapon.value, r = filterRarity.value, wear = filterWear.value, st = filterStickers.value, sort = sortFloat.value;
+    const ag = filterAgents ? filterAgents.value : 'all';
+    const md = filterMedia ? filterMedia.value : 'all';
+    const minF = parseFloat(floatMin.value);
+    const maxF = parseFloat(floatMax.value);
+    
+    let filtered = skinsData.filter(item => {
+      const hasSt = item.stickers && item.stickers.length > 0;
+      const wName = getWeaponModel(item.name);
+      const fVal = parseFloat(item.float);
+      
+      const matchMin = isNaN(minF) || (!isNaN(fVal) && fVal >= minF);
+      const matchMax = isNaN(maxF) || (!isNaN(fVal) && fVal <= maxF);
+      const matchAgent = (ag === 'all') ||
+                         (ag === 'only' && item.type === 'agent') ||
+                         (ag === 'ct' && item.side === 'ct') ||
+                         (ag === 't' && item.side === 't');
+      const matchMedia = (md === 'all') ||
+                         (md === 'misc' && (item.type === 'medal' || item.rarity === 'medal') && item.subtype !== 'media') ||
+                         (md === 'media' && item.subtype === 'media');
+
+      return item.name.toLowerCase().includes(q) &&
+        (w === 'all' || wName === w) &&
+        (r === 'all' || item.rarity === r) &&
+        (wear === 'all' || item.wearShort === wear) &&
+        (st === 'all' || (st === 'yes' && hasSt) || (st === 'no' && !hasSt)) &&
+        matchMin && matchMax && matchAgent && matchMedia;
+    });
+
+    if (sort === 'asc') {
+      filtered.sort((a, b) => (parseFloat(a.float) || 999) - (parseFloat(b.float) || 999));
+    } else if (sort === 'desc') {
+      filtered.sort((a, b) => (parseFloat(b.float) || -1) - (parseFloat(a.float) || -1));
+    }
+    const pSort = sortPrice ? sortPrice.value : 'none';
+    if (pSort === 'desc') {
+      filtered.sort((a, b) => (loadedPrices[getFullMarketName(b)] || -1) - (loadedPrices[getFullMarketName(a)] || -1));
+    } else if (pSort === 'asc') {
+      filtered.sort((a, b) => (loadedPrices[getFullMarketName(a)] || 999999) - (loadedPrices[getFullMarketName(b)] || 999999));
+    }
+
+    const currentCounter = document.getElementById('items-counter');
+    if (currentCounter) currentCounter.textContent = `Показано: ${filtered.length} из ${skinsData.length}`;
+    const totalEl = document.getElementById('total-price');
+    if (totalEl) {
+      let sumUsd = 0;
+      filtered.forEach(item => {
+        const p = loadedPrices[getFullMarketName(item)];
+        if (typeof p === 'number') sumUsd += p;
+      });
+      if (sumUsd > 0) {
+        const rate = loadedRates[currentCurrency] || 1;
+        const converted = sumUsd * rate;
+        const sym = currencySymbols[currentCurrency] || '$';
+        const formatted = currentCurrency === 'KZT'
+          ? Math.round(converted).toLocaleString('ru-RU')
+          : converted.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        totalEl.textContent = `${sym} ${formatted}`;
+      } else {
+        totalEl.textContent = '';
+      }
+    }
+
+    document.title = `Архив скинов (${skinsData.length})`;
+    renderCards(filtered);
+  }
+
+  function renderCards(list) {
+    grid.innerHTML = '';
+    list.forEach(skin => {
+      const media = getSkinMedia(skin);
+      const card = document.createElement('div');
+      card.className = `card rarity-${skin.rarity || 'milspec'}`;
+
+      let specialBadge = '';
+      if (media.phase) {
+        const shortP = media.phase.replace('Phase ', 'P');
+        const pClass = shortP === 'P2' || shortP === 'Emerald' ? 'phase-p2' : '';
+        specialBadge = `<span class="phase-badge ${pClass}">★ ${shortP}</span>`;
+      } else if (media.fade) {
+        specialBadge = `<span class="fade-badge">${media.fade}</span>`;
+      }
+
+      const isMedal = skin.type === 'medal';
+      const isAgent = skin.type === 'agent';
+
+      const stickersHtml = (skin.stickers || []).map(s => {
+        const raw = s.img || iconMap[s.name.toLowerCase()];
+        return raw ? `<img class="sticker-mini" src="/img?url=${encodeURIComponent(raw)}">` : '';
+      }).join('');
+
+      const badgesHtml = isMedal
+        ? '<span class="seed-badge">медаль/музыка</span>'
+        : isAgent
+          ? ''
+          : `<span class="wear-badge ${skin.wearClass || ''}">${skin.wearShort || ''}</span><span class="seed-badge">${skin.seed || ''}</span>${specialBadge}`;
+
+      const bottomHtml = isMedal
+        ? ''
+        : `<div class="card-stickers">${stickersHtml}</div>` +
+           (isAgent ? `<div class="bottom-stats"><div class="price-bar" style="margin-left: auto;">${formatSkinPrice(skin)}</div></div>` : `<div class="bottom-stats"><div class="float-bar">Износ: ${skin.float || '-'}</div><div class="price-bar">${formatSkinPrice(skin)}</div></div>`);
+
+      card.innerHTML = `
+        <div class="card-media">
+          <div class="badges">${badgesHtml}</div>
+          <img class="weapon-img" src="${media.img}">
+          <div>${bottomHtml}</div>
+        </div>
+        <div class="card-info"><div class="card-title">${skin.name}</div></div>`;
+
+      card.onmouseenter = () => { clearTimeout(hideTimeout); showPopover(card, skin, media); };
+      card.onmouseleave = () => { hideTimeout = setTimeout(() => popover.style.display = 'none', 250); };
+      grid.appendChild(card);
+    });
+  }
+
+  popover.onmouseenter = () => clearTimeout(hideTimeout);
+  popover.onmouseleave = () => { hideTimeout = setTimeout(() => popover.style.display = 'none', 250); };
+
+  function showPopover(card, skin, media) {
+    const isMedal = skin.type === 'medal' || skin.type === 'agent';
+    document.getElementById('pop-img').src = media.img;
+    document.getElementById('pop-title').textContent = `${skin.name} ${skin.wearShort ? '('+skin.wearShort+')' : ''}`;
+    ['row-seed', 'row-paint', 'row-float'].forEach(id => document.getElementById(id).style.display = isMedal ? 'none' : 'flex');
+    document.getElementById('pop-seed').textContent = skin.seed || '—';
+    
+    let paintText = skin.paintIndex || '—';
+    if (media.phase) paintText += ` (${media.phase})`;
+    if (media.fade) paintText += ` (Fade ${media.fade})`;
+    document.getElementById('pop-paint').textContent = paintText;
+    
+    document.getElementById('pop-float').textContent = skin.float || '—';
+    const box = document.getElementById('pop-stickers');
+    box.innerHTML = '';
+    (skin.stickers || []).forEach(st => {
+      const rawSticker = st.img || iconMap[st.name.toLowerCase()] || '';
+      const sImg = rawSticker ? `/img?url=${encodeURIComponent(rawSticker)}` : '';
+      const div = document.createElement('div');
+      div.className = 'sticker-item';
+      div.innerHTML = `${sImg ? `<img class="sticker-icon" src="${sImg}">` : ''}<div><div class="sticker-name">${st.name.replace('Sticker | ','').replace('Patch | ','')}</div><div class="sticker-wear">Износ: ${st.wear || '100%'}</div></div>`;
+      div.onclick = () => {
+        document.getElementById('modal-img').src = sImg;
+        document.getElementById('modal-title').textContent = st.name;
+        document.getElementById('modal-desc').textContent = st.info || `Состояние наклейки: ${st.wear || '100%'}`;
+        const mPriceEl = document.getElementById('modal-price');
+        mPriceEl.textContent = '...';
+        document.getElementById('modal-overlay').style.display = 'flex';
+
+        const renderStickerPrice = (usdVal) => {
+          if (typeof usdVal !== 'number') {
+            mPriceEl.textContent = '';
+            return;
+          }
+          const rate = loadedRates[currentCurrency] || 1;
+          const converted = usdVal * rate;
+          const sym = currencySymbols[currentCurrency] || '$';
+          const formatted = currentCurrency === 'KZT'
+            ? Math.round(converted).toLocaleString('ru-RU')
+            : converted.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          mPriceEl.textContent = `${sym} ${formatted}`;
+        };
+
+        if (typeof loadedPrices[st.name] === 'number') {
+          renderStickerPrice(loadedPrices[st.name]);
+        } else {
+          fetch('/api/price?name=' + encodeURIComponent(st.name))
+            .then(r => r.json())
+            .then(d => {
+              if (typeof d.price === 'number') {
+                loadedPrices[st.name] = d.price;
+                if (document.getElementById('modal-title').textContent === st.name) {
+                  renderStickerPrice(d.price);
+                }
+              } else {
+                mPriceEl.textContent = '';
+              }
+            })
+            .catch(() => { mPriceEl.textContent = ''; });
+        }
+      };
+
+      box.appendChild(div);
+    });
+    popover.style.display = 'block';
+    const rect = card.getBoundingClientRect();
+    popover.style.left = (rect.right + 360 < window.innerWidth ? rect.right + 10 : rect.left - 350) + 'px';
+    const maxTop = window.innerHeight - popover.offsetHeight - 12;
+    popover.style.top = Math.max(10, Math.min(rect.top, maxTop)) + 'px';
+  }
+
+  [searchInput, sortFloat, sortPrice, floatMin, floatMax, filterAgents, filterWeapon, filterWear, filterRarity, filterStickers, filterMedia].forEach(el => el.oninput = applyFilters);
+  let loadedPrices = {};
+  let loadedRates = { USD: 1, RUB: 85, EUR: 0.92, UAH: 41.5, KZT: 495, CNY: 7.25 };
+  let currentCurrency = localStorage.getItem('selectedCurrency') || 'USD';
+  const currencySymbols = { USD: '$', EUR: '€', CNY: '¥', UAH: '₴', KZT: '₸', RUB: '₽' };
+
+  function getFullMarketName(skin) {
+    return skin.wearShort ? `${skin.name} (${skin.wearShort})` : skin.name;
+  }
+
+  function formatSkinPrice(skin) {
+    const usdVal = loadedPrices[getFullMarketName(skin)];
+    if (typeof usdVal !== 'number') return '';
+    const rate = loadedRates[currentCurrency] || 1;
+    const converted = usdVal * rate;
+    const sym = currencySymbols[currentCurrency] || '$';
+    const formatted = currentCurrency === 'KZT'
+      ? Math.round(converted).toLocaleString('ru-RU')
+      : converted.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${sym} ${formatted}`;
+  }
+
+  function changeCurrency() {
+    const sel = document.getElementById('currency-select');
+    if (!sel) return;
+    currentCurrency = sel.value;
+    localStorage.setItem('selectedCurrency', currentCurrency);
+    applyFilters();
+  }
+
+  async function syncPricesFromServer() {
+    const sel = document.getElementById('currency-select');
+    if (sel) sel.value = currentCurrency;
+
+    try {
+      const res = await fetch('/api/prices');
+      const data = await res.json();
+      if (data.rates) loadedRates = data.rates;
+      if (data.prices) {
+        loadedPrices = data.prices;
+        applyFilters();
+      }
+      const btn = document.getElementById('refresh-prices-btn');
+      if (btn && data.left !== undefined) {
+        if (data.updating) {
+          btn.disabled = true;
+          btn.textContent = `Обновление: ${data.progress.done}/${data.progress.total}...`;
+          setTimeout(syncPricesFromServer, 3000);
+        } else {
+          btn.disabled = data.left <= 0;
+          btn.textContent = data.left > 0 ? `Обновить цены (${data.left}/8)` : 'Лимит цен (0/8)';
+        }
+      }
+    } catch (e) {}
+  }
+
+  async function startPriceRefresh() {
+    const btn = document.getElementById('refresh-prices-btn');
+    if (btn) btn.disabled = true;
+    const names = skinsData.filter(s => s.type !== 'medal').map(getFullMarketName);
+    try {
+      const res = await fetch('/api/prices/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names })
+      });
+      const data = await res.json();
+      if (data.error) alert(data.error);
+      syncPricesFromServer();
+    } catch (e) {}
+  }
+
+  initArchive();
+</script>
+</body>
+</html>
