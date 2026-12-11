@@ -148,11 +148,11 @@ function parseStickers(descriptions) {
 }
 
 function fetchInventoryJson(steamId) {
-    const targetUrl = `https://steamcommunity.com{steamId}/730/2?l=english&count=1000`;
+    const targetUrl = 'https://steamcommunity.com' + steamId + '/730/2?l=english&count=1000';
     const sources = [
         targetUrl,
-        `https://corsproxy.io{encodeURIComponent(targetUrl)}`,
-        `https://allorigins.win{encodeURIComponent(targetUrl)}`
+        'https://corsproxy.io' + encodeURIComponent(targetUrl),
+        'https://allorigins.win' + encodeURIComponent(targetUrl)
     ];
 
     return new Promise(async (resolve, reject) => {
